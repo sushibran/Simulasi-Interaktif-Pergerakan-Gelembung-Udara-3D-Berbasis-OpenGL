@@ -5,12 +5,12 @@ from dataclasses import dataclass, field
 
 from .bubble import Bubble
 from .config import (
+    BUBBLE_EMITTER_LAYOUT,
     DEFAULT_BUBBLE_COUNT,
     MAX_BUBBLE_COUNT,
     MIN_BUBBLE_COUNT,
-    ROOM_HALF_DEPTH,
-    ROOM_HALF_HEIGHT,
-    ROOM_HALF_WIDTH,
+    OCEAN_FLOOR_Y,
+    OCEAN_SURFACE_Y,
 )
 
 
@@ -29,15 +29,25 @@ class SimulationParameters:
     growth_multiplier: float = 1.0
 
 
+@dataclass(frozen=True)
+class BubbleEmitter:
+    x: float
+    z: float
+    spawn_radius: float
+    drift_radius: float
+
+
 @dataclass
 class BubbleSimulation:
     bubble_count: int = DEFAULT_BUBBLE_COUNT
     paused: bool = False
     parameters: SimulationParameters = field(default_factory=SimulationParameters)
+    emitters: list[BubbleEmitter] = field(default_factory=list)
     bubbles: list[Bubble] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.rng = random.Random()
+        self.emitters = [BubbleEmitter(*layout) for layout in BUBBLE_EMITTER_LAYOUT]
         self.bubble_count = _clamp(self.bubble_count, MIN_BUBBLE_COUNT, MAX_BUBBLE_COUNT)
         self.reset()
 
@@ -70,6 +80,7 @@ class BubbleSimulation:
             if expired:
                 bubble.respawn(
                     self.rng,
+                    self._pick_emitter(),
                     self.parameters.wobble_multiplier,
                     self.parameters.growth_multiplier,
                 )
@@ -107,14 +118,18 @@ class BubbleSimulation:
 
     def _create_bubble(self, scatter: bool) -> Bubble:
         bubble = Bubble(
-            room_half_width=ROOM_HALF_WIDTH,
-            room_half_height=ROOM_HALF_HEIGHT,
-            room_half_depth=ROOM_HALF_DEPTH,
+            ocean_floor_y=OCEAN_FLOOR_Y,
+            ocean_surface_y=OCEAN_SURFACE_Y,
         )
         bubble.respawn(
             self.rng,
+            self._pick_emitter(),
             self.parameters.wobble_multiplier,
             self.parameters.growth_multiplier,
             scatter=scatter,
         )
         return bubble
+
+    def _pick_emitter(self) -> tuple[float, float, float, float]:
+        emitter = self.rng.choice(self.emitters)
+        return (emitter.x, emitter.z, emitter.spawn_radius, emitter.drift_radius)

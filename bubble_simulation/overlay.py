@@ -109,7 +109,7 @@ class OverlayHUD:
         self._draw_rect(18, 18, 400, 38, (0.05, 0.18, 0.24, 0.92))
         self._draw_rect(18, 302, 400, 118, (0.03, 0.08, 0.12, 0.70))
 
-        self._draw_text("Panel Parameter Simulasi", 34, 28, (226, 248, 255), self._title_font)
+        self._draw_text("Panel Parameter Laut Terbuka", 34, 28, (226, 248, 255), self._title_font)
         self._draw_text(
             f"FPS {fps:5.1f}   |   Fog {'ON' if fog_enabled else 'OFF'}   |   "
             f"Status {'Pause' if simulation.paused else 'Berjalan'}",

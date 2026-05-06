@@ -7,6 +7,7 @@ from .camera import OrbitCamera
 from .config import (
     CAMERA_DISTANCE,
     CAMERA_PITCH,
+    CAMERA_TARGET,
     CAMERA_YAW,
     DEFAULT_BUBBLE_COUNT,
     TARGET_FPS,
@@ -56,6 +57,7 @@ class BubbleSimulationApp:
             distance=CAMERA_DISTANCE,
             yaw=CAMERA_YAW,
             pitch=CAMERA_PITCH,
+            target=list(CAMERA_TARGET),
         )
         self.simulation = BubbleSimulation(DEFAULT_BUBBLE_COUNT)
         self.renderer = SceneRenderer()
@@ -74,7 +76,7 @@ class BubbleSimulationApp:
                 self._handle_events()
                 self._handle_pressed_keys(delta_time)
                 self.simulation.update(delta_time)
-                self.renderer.render(self.simulation, self.camera)
+                self.renderer.render(self.simulation, self.camera, delta_time)
                 self.overlay.render(
                     self._window_size[0],
                     self._window_size[1],

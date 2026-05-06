@@ -11,9 +11,8 @@ def _clamp(value: float, minimum: float, maximum: float) -> float:
 
 @dataclass
 class Bubble:
-    room_half_width: float
-    room_half_height: float
-    room_half_depth: float
+    ocean_floor_y: float
+    ocean_surface_y: float
 
     x: float = 0.0
     y: float = 0.0
@@ -35,10 +34,14 @@ class Bubble:
     alpha: float = 0.3
     surface_y: float = 4.0
     spawn_y: float = -4.0
+    vent_center_x: float = 0.0
+    vent_center_z: float = 0.0
+    lateral_limit: float = 1.8
 
     def respawn(
         self,
         rng: random.Random,
+        emitter: tuple[float, float, float, float],
         wobble_multiplier: float,
         growth_multiplier: float,
         scatter: bool = False,
@@ -59,17 +62,17 @@ class Bubble:
         self.drift_z = rng.uniform(-0.05, 0.05)
         self.alpha = rng.uniform(0.22, 0.42)
 
-        horizontal_margin = 0.55
-        self.base_x = rng.uniform(
-            -self.room_half_width + horizontal_margin,
-            self.room_half_width - horizontal_margin,
-        )
-        self.base_z = rng.uniform(
-            -self.room_half_depth + horizontal_margin,
-            self.room_half_depth - horizontal_margin,
-        )
-        self.spawn_y = -self.room_half_height - rng.uniform(0.25, 1.00)
-        self.surface_y = self.room_half_height - rng.uniform(0.10, 0.45)
+        emitter_x, emitter_z, spawn_radius, drift_radius = emitter
+        spawn_angle = rng.uniform(0.0, math.tau)
+        spawn_distance = spawn_radius * math.sqrt(rng.random())
+
+        self.vent_center_x = emitter_x
+        self.vent_center_z = emitter_z
+        self.lateral_limit = drift_radius + rng.uniform(0.35, 0.75)
+        self.base_x = emitter_x + math.cos(spawn_angle) * spawn_distance
+        self.base_z = emitter_z + math.sin(spawn_angle) * spawn_distance
+        self.spawn_y = self.ocean_floor_y + rng.uniform(0.18, 0.90)
+        self.surface_y = self.ocean_surface_y - rng.uniform(0.35, 1.40)
         self.y = self.spawn_y + progress * (self.surface_y - self.spawn_y)
 
         self.sync(wobble_multiplier, growth_multiplier)
@@ -107,6 +110,12 @@ class Bubble:
             self.age * (self.wobble_frequency * 0.92) + self.phase_z
         )
 
-        margin = self.radius + 0.15
-        self.x = _clamp(self.x, -self.room_half_width + margin, self.room_half_width - margin)
-        self.z = _clamp(self.z, -self.room_half_depth + margin, self.room_half_depth - margin)
+        limit = self.lateral_limit + self.radius + 0.20
+        offset_x = self.x - self.vent_center_x
+        offset_z = self.z - self.vent_center_z
+        distance = math.hypot(offset_x, offset_z)
+
+        if distance > limit and distance > 1e-5:
+            scale = limit / distance
+            self.x = self.vent_center_x + offset_x * scale
+            self.z = self.vent_center_z + offset_z * scale

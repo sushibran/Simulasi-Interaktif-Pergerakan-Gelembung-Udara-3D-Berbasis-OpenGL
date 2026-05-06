@@ -1,17 +1,15 @@
-<<<<<<< HEAD
-# Simulasi Interaktif Pergerakan Gelembung Udara 3D Berbasis OpenGL
+# Simulasi Interaktif Pergerakan Gelembung Udara 3D di Laut Terbuka
 
-Proyek ini dibuat dengan Python dan OpenGL untuk menampilkan simulasi 3D sederhana tentang gelembung udara yang bergerak di dalam air secara interaktif.
+Proyek ini dibuat dengan Python dan OpenGL untuk menampilkan simulasi 3D gelembung udara yang naik dari dasar laut secara interaktif. Scene sekarang tidak lagi memakai wadah tertutup, melainkan lingkungan laut terbuka dengan seabed, vent gelembung, rumput laut sederhana, fog bawah air, dan pencahayaan dari permukaan.
 
 ## Fitur Utama
 
-- Background biru bertema bawah air dengan fog ringan dan transparansi.
-- Gelembung muncul dari bawah, naik ke atas, bergerak zig-zag, lalu hilang di permukaan.
-- Ukuran gelembung sedikit membesar saat naik untuk memberi kesan tekanan air berkurang.
-- Tiap gelembung memiliki kecepatan, ukuran, dan pola gerak yang berbeda.
-- Kamera orbit interaktif untuk melihat simulasi dari berbagai sudut.
+- Scene bawah laut terbuka dengan dasar laut lebar, batu vent, rumput laut, dan kolom cahaya.
+- Bubble muncul dari beberapa titik ventilasi di dasar laut.
+- Bubble bergerak naik ke atas, zig-zag ringan, membesar perlahan, lalu hilang mendekati permukaan.
+- Tiap bubble memiliki variasi ukuran awal, kecepatan, arah drift, dan pola wobble.
+- Kamera orbit interaktif untuk melihat area laut dari berbagai sudut.
 - HUD parameter di layar untuk memantau dan mengubah nilai simulasi secara real-time.
-- Kontrol untuk pause, reset, mengubah jumlah bubble, dan toggle fog.
 
 ## Teknologi
 
@@ -52,7 +50,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Jika `python` belum dikenali, aktifkan Python di PATH atau jalankan lewat interpreter Python yang terpasang di komputer Anda.
+Jika `python` belum dikenali, jalankan lewat interpreter Python yang tersedia di komputer Anda atau tambahkan Python ke PATH.
 
 ## Kontrol Interaktif
 
@@ -80,8 +78,9 @@ Setiap bubble menyimpan beberapa properti utama:
 - kecepatan naik
 - amplitudo zig-zag
 - faktor pembesaran
+- vent asal di dasar laut
 
-Parameter global yang kini bisa diubah dari HUD:
+Parameter global yang bisa diubah dari HUD:
 
 - jumlah bubble
 - multiplier kecepatan naik
@@ -90,19 +89,20 @@ Parameter global yang kini bisa diubah dari HUD:
 
 Alur hidup bubble:
 
-1. Spawn dari bawah volume air.
+1. Spawn dari salah satu vent di dasar laut.
 2. Bergerak naik pada sumbu `Y`.
 3. Bergerak sedikit menyamping dengan pola sinus agar terlihat natural.
 4. Membesar perlahan saat mendekati permukaan.
-5. Menghilang saat melewati permukaan, lalu spawn ulang dari bawah.
+5. Menghilang sebelum permukaan, lalu spawn ulang dari vent lain atau vent yang sama.
+
+## Catatan Pengembangan
+
+- Arsitektur simulasi dipisahkan antara `app`, `simulation`, `bubble`, dan `renderer` agar mudah dikembangkan lagi.
+- Renderer saat ini masih memakai fixed-function OpenGL, jadi masih memungkinkan untuk dimigrasikan ke shader modern pada tahap berikutnya.
 
 ## Ide Pengembangan Lanjutan
 
-- Tambahkan partikel kecil di sekitar bubble.
-- Tambahkan pencahayaan caustic atau efek gelombang air.
-- Buat menu UI sederhana untuk mengubah parameter simulasi.
-- Tambahkan suara ambience bawah air.
-=======
-# Simulasi-Interaktif-Pergerakan-Gelembung-Udara-3D-Berbasis-OpenGL
-Program ini dibuat untuk memenuhi tugas Grafika Komputer
->>>>>>> c18363d22e9faa44acbcdbdc55df6e0df0a726a6
+- Tambahkan partikel plankton kecil yang bergerak pelan di seluruh scene.
+- Tambahkan animasi gelombang halus pada permukaan laut.
+- Tambahkan lebih banyak variasi karang, batu, atau biota laut.
+- Migrasikan renderer ke pipeline shader `OpenGL 3.3+`.
