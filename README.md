@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Simulasi Interaktif Pergerakan Gelembung Udara 3D Berbasis OpenGL
 
 Proyek ini dibuat dengan Python dan OpenGL untuk menampilkan simulasi 3D sederhana tentang gelembung udara yang bergerak di dalam air secara interaktif.
@@ -101,3 +102,7 @@ Alur hidup bubble:
 - Tambahkan pencahayaan caustic atau efek gelombang air.
 - Buat menu UI sederhana untuk mengubah parameter simulasi.
 - Tambahkan suara ambience bawah air.
+=======
+# Simulasi-Interaktif-Pergerakan-Gelembung-Udara-3D-Berbasis-OpenGL
+Program ini dibuat untuk memenuhi tugas Grafika Komputer
+>>>>>>> c18363d22e9faa44acbcdbdc55df6e0df0a726a6
