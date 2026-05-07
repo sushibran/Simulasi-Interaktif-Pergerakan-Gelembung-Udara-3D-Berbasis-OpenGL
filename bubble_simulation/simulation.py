@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-from .bubble import Bubble
+from .bubble import Bubble, BurstParticle
 from .config import (
     BUBBLE_EMITTER_LAYOUT,
     DEFAULT_BUBBLE_COUNT,
@@ -44,6 +44,7 @@ class BubbleSimulation:
     parameters: SimulationParameters = field(default_factory=SimulationParameters)
     emitters: list[BubbleEmitter] = field(default_factory=list)
     bubbles: list[Bubble] = field(default_factory=list)
+    bursts: list[BurstParticle] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.rng = random.Random()
@@ -53,6 +54,8 @@ class BubbleSimulation:
 
     def reset(self) -> None:
         self.bubbles.clear()
+        self.bursts.clear()
+
         for _ in range(self.bubble_count):
             self.bubbles.append(self._create_bubble(scatter=True))
 
@@ -64,7 +67,7 @@ class BubbleSimulation:
             for _ in range(self.bubble_count - current_count):
                 self.bubbles.append(self._create_bubble(scatter=True))
         elif current_count > self.bubble_count:
-            del self.bubbles[self.bubble_count :]
+            del self.bubbles[self.bubble_count:]
 
     def update(self, delta_time: float) -> None:
         if self.paused:
@@ -77,13 +80,18 @@ class BubbleSimulation:
                 self.parameters.wobble_multiplier,
                 self.parameters.growth_multiplier,
             )
+
             if expired:
+                self._create_burst_from_bubble(bubble)
+
                 bubble.respawn(
                     self.rng,
                     self._pick_emitter(),
                     self.parameters.wobble_multiplier,
                     self.parameters.growth_multiplier,
                 )
+
+        self._update_bursts(delta_time)
 
     def toggle_pause(self) -> None:
         self.paused = not self.paused
@@ -107,6 +115,7 @@ class BubbleSimulation:
                 0.3,
                 2.2,
             )
+
         self.sync_bubbles()
 
     def sync_bubbles(self) -> None:
@@ -116,11 +125,31 @@ class BubbleSimulation:
                 self.parameters.growth_multiplier,
             )
 
+    def _create_burst_from_bubble(self, bubble: Bubble) -> None:
+        particle_count = self.rng.randint(6, 12)
+
+        for _ in range(particle_count):
+            self.bursts.append(
+                BurstParticle.create_from_bubble(bubble, self.rng)
+            )
+
+        # Batasi jumlah partikel agar program tetap ringan
+        if len(self.bursts) > 240:
+            del self.bursts[:-240]
+
+    def _update_bursts(self, delta_time: float) -> None:
+        self.bursts = [
+            particle
+            for particle in self.bursts
+            if not particle.update(delta_time)
+        ]
+
     def _create_bubble(self, scatter: bool) -> Bubble:
         bubble = Bubble(
             ocean_floor_y=OCEAN_FLOOR_Y,
             ocean_surface_y=OCEAN_SURFACE_Y,
         )
+
         bubble.respawn(
             self.rng,
             self._pick_emitter(),
@@ -128,8 +157,14 @@ class BubbleSimulation:
             self.parameters.growth_multiplier,
             scatter=scatter,
         )
+
         return bubble
 
     def _pick_emitter(self) -> tuple[float, float, float, float]:
         emitter = self.rng.choice(self.emitters)
-        return (emitter.x, emitter.z, emitter.spawn_radius, emitter.drift_radius)
+        return (
+            emitter.x,
+            emitter.z,
+            emitter.spawn_radius,
+            emitter.drift_radius,
+        )

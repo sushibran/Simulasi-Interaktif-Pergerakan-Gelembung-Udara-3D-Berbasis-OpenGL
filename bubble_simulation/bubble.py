@@ -119,3 +119,54 @@ class Bubble:
             scale = limit / distance
             self.x = self.vent_center_x + offset_x * scale
             self.z = self.vent_center_z + offset_z * scale
+
+@dataclass
+class BurstParticle:
+    x: float
+    y: float
+    z: float
+    vx: float
+    vy: float
+    vz: float
+    radius: float
+    age: float
+    lifetime: float
+    alpha: float
+    phase: float
+
+    @classmethod
+    def create_from_bubble(cls, bubble: Bubble, rng: random.Random) -> "BurstParticle":
+        angle = rng.uniform(0.0, math.tau)
+        spread = rng.uniform(0.35, 1.15)
+
+        return cls(
+            x=bubble.x,
+            y=bubble.y,
+            z=bubble.z,
+            vx=math.cos(angle) * spread,
+            vy=rng.uniform(0.10, 0.55),
+            vz=math.sin(angle) * spread,
+            radius=rng.uniform(0.025, 0.065),
+            age=0.0,
+            lifetime=rng.uniform(0.35, 0.75),
+            alpha=rng.uniform(0.28, 0.50),
+            phase=rng.uniform(0.0, math.tau),
+        )
+
+    def update(self, delta_time: float) -> bool:
+        self.age += delta_time
+
+        self.x += self.vx * delta_time
+        self.y += self.vy * delta_time
+        self.z += self.vz * delta_time
+
+        # gerakan kecil agar partikel pecahan tidak terlalu kaku
+        self.x += math.sin(self.age * 12.0 + self.phase) * 0.012
+        self.z += math.cos(self.age * 10.0 + self.phase) * 0.012
+
+        return self.age >= self.lifetime
+
+    @property
+    def current_alpha(self) -> float:
+        progress = _clamp(self.age / max(self.lifetime, 1e-5), 0.0, 1.0)
+        return self.alpha * (1.0 - progress)

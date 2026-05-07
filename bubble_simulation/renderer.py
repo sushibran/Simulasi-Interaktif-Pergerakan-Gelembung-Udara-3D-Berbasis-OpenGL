@@ -31,6 +31,7 @@ from OpenGL.GL import (
     GL_POSITION,
     GL_PROJECTION,
     GL_QUADS,
+    GL_TRIANGLES,
     GL_SHININESS,
     GL_SMOOTH,
     GL_SPECULAR,
@@ -128,11 +129,15 @@ class SceneRenderer:
         camera.apply()
 
         self._draw_seabed()
+        self._draw_caustics()
         self._draw_vent_fields(simulation)
         self._draw_kelp_fields(simulation)
+        self._draw_mini_whales()
         self._draw_surface_glow()
         self._draw_light_shafts()
+        self._draw_water_particles()
         self._draw_bubbles(simulation, camera)
+        self._draw_burst_particles(simulation)
 
     def _configure_lighting(self) -> None:
         glEnable(GL_LIGHTING)
@@ -344,27 +349,258 @@ class SceneRenderer:
         glEnd()
         glPopMatrix()
 
+    def _draw_mini_whales(self) -> None:
+        whale_data = (
+            (-7.5, 3.2, -4.8, 0.85, 0.0),
+            (5.8, 2.6, 4.2, 0.65, 2.8),
+        )
+
+        for base_x, base_y, base_z, scale, phase_offset in whale_data:
+            phase = self._time * 0.38 + phase_offset
+
+            swim_x = base_x + math.sin(phase) * 2.4
+            swim_y = base_y + math.sin(phase * 1.3) * 0.22
+            swim_z = base_z + math.cos(phase * 0.85) * 0.75
+
+            yaw = math.sin(phase * 0.75) * 14.0
+            tail_phase = phase * 6.0
+
+            self._draw_single_mini_whale(
+                swim_x,
+                swim_y,
+                swim_z,
+                scale,
+                yaw,
+                tail_phase,
+            )
+
+    def _draw_single_mini_whale(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        scale: float,
+        yaw: float,
+        tail_phase: float,
+    ) -> None:
+        glEnable(GL_LIGHTING)
+
+        glPushMatrix()
+        glTranslatef(x, y, z)
+        glRotatef(yaw, 0.0, 1.0, 0.0)
+        glScalef(scale, scale, scale)
+
+        # Badan paus
+        glPushMatrix()
+        glScalef(0.95, 0.32, 0.30)
+        glColor4f(0.30, 0.52, 0.68, 0.96)
+        glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, (0.35, 0.48, 0.55, 1.0))
+        glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 42.0)
+        gluSphere(self._rock_quadric, 1.0, 22, 22)
+        glPopMatrix()
+
+        # Perut paus
+        glDisable(GL_LIGHTING)
+        glBegin(GL_TRIANGLES)
+        glColor4f(0.72, 0.86, 0.90, 0.82)
+        glVertex3f(-0.45, -0.28, 0.03)
+        glVertex3f(0.55, -0.26, 0.03)
+        glVertex3f(0.15, -0.03, 0.03)
+        glEnd()
+
+        # Ekor paus bergerak
+        tail_sway = math.sin(tail_phase) * 0.18
+
+        glBegin(GL_TRIANGLES)
+
+        glColor4f(0.22, 0.43, 0.58, 0.94)
+
+        # Pangkal ekor
+        glVertex3f(-0.88, 0.00, 0.00)
+        glVertex3f(-1.18, 0.09, 0.00 + tail_sway)
+        glVertex3f(-1.18, -0.09, 0.00 - tail_sway)
+
+        # Sirip ekor atas
+        glVertex3f(-1.15, 0.02, 0.00)
+        glVertex3f(-1.55, 0.34, 0.00 + tail_sway)
+        glVertex3f(-1.36, 0.02, 0.00)
+
+        # Sirip ekor bawah
+        glVertex3f(-1.15, -0.02, 0.00)
+        glVertex3f(-1.55, -0.34, 0.00 - tail_sway)
+        glVertex3f(-1.36, -0.02, 0.00)
+
+        # Sirip atas
+        glColor4f(0.20, 0.38, 0.52, 0.90)
+        glVertex3f(-0.10, 0.28, 0.00)
+        glVertex3f(0.18, 0.62, 0.00)
+        glVertex3f(0.36, 0.24, 0.00)
+
+        # Sirip samping kiri
+        glColor4f(0.24, 0.45, 0.60, 0.88)
+        glVertex3f(0.10, -0.05, 0.24)
+        glVertex3f(0.45, -0.28, 0.55)
+        glVertex3f(0.35, -0.02, 0.20)
+
+        # Sirip samping kanan
+        glVertex3f(0.10, -0.05, -0.24)
+        glVertex3f(0.45, -0.28, -0.55)
+        glVertex3f(0.35, -0.02, -0.20)
+
+        glEnd()
+        glEnable(GL_LIGHTING)
+
+        # Mata kiri
+        glPushMatrix()
+        glTranslatef(0.62, 0.08, 0.22)
+        glScalef(0.035, 0.035, 0.035)
+        glColor4f(0.02, 0.02, 0.02, 1.0)
+        gluSphere(self._rock_quadric, 1.0, 8, 8)
+        glPopMatrix()
+
+        # Mata kanan
+        glPushMatrix()
+        glTranslatef(0.62, 0.08, -0.22)
+        glScalef(0.035, 0.035, 0.035)
+        glColor4f(0.02, 0.02, 0.02, 1.0)
+        gluSphere(self._rock_quadric, 1.0, 8, 8)
+        glPopMatrix()
+
+        glPopMatrix()
+
+    def _draw_caustics(self) -> None:
+        glDisable(GL_LIGHTING)
+        glDepthMask(GL_FALSE)
+
+        y = OCEAN_FLOOR_Y + 0.045
+
+        caustic_patches = (
+            (-10.0, -6.8, 2.4, 0.9, 0.0),
+            (-6.8, -2.6, 2.0, 0.8, 1.1),
+            (-2.6, 2.0, 2.8, 1.0, 2.4),
+            (2.2, -4.8, 2.2, 0.9, 3.2),
+            (5.8, 1.8, 2.6, 1.0, 4.0),
+            (9.2, -1.4, 2.0, 0.8, 5.1),
+            (-1.2, 6.8, 2.4, 0.9, 6.0),
+        )
+
+        glBegin(GL_QUADS)
+
+        for cx, cz, base_w, base_h, phase_offset in caustic_patches:
+            phase = self._time * 1.15 + phase_offset
+
+            drift_x = math.sin(phase * 0.8) * 0.25
+            drift_z = math.cos(phase * 0.7) * 0.18
+
+            width = base_w * (1.0 + 0.16 * math.sin(phase * 1.4))
+            height = base_h * (1.0 + 0.14 * math.cos(phase * 1.2))
+
+            alpha = 0.10 + 0.035 * math.sin(phase * 1.6)
+
+            x0 = cx - width + drift_x
+            x1 = cx + width + drift_x
+            z0 = cz - height + drift_z
+            z1 = cz + height + drift_z
+
+            glColor4f(0.92, 1.00, 0.95, max(0.0, alpha))
+            glVertex3f(x0, y, z0)
+            glVertex3f(x1, y, z0)
+
+            glColor4f(0.62, 0.88, 0.78, max(0.0, alpha * 0.22))
+            glVertex3f(x1, y, z1)
+            glVertex3f(x0, y, z1)
+
+        glEnd()
+
+        # tambahan garis cahaya tipis biar pola caustic lebih menarik
+        streaks = (
+            (-8.8, -4.8, 2.2, 0.18, 0.4),
+            (-3.2, 1.2, 2.8, 0.16, 1.7),
+            (3.6, -2.8, 2.5, 0.20, 2.8),
+            (7.4, 3.2, 2.1, 0.15, 4.2),
+        )
+
+        glBegin(GL_QUADS)
+
+        for cx, cz, length, thickness, phase_offset in streaks:
+            phase = self._time * 1.35 + phase_offset
+
+            sway = math.sin(phase) * 0.22
+            alpha = 0.07 + 0.025 * math.cos(phase * 1.5)
+
+            x0 = cx - length * 0.5
+            x1 = cx + length * 0.5
+            z0 = cz - thickness + sway
+            z1 = cz + thickness + sway
+
+            glColor4f(0.90, 1.00, 0.92, max(0.0, alpha))
+            glVertex3f(x0, y + 0.002, z0)
+            glVertex3f(x1, y + 0.002, z0)
+
+            glColor4f(0.72, 0.92, 0.82, max(0.0, alpha * 0.15))
+            glVertex3f(x1, y + 0.002, z1)
+            glVertex3f(x0, y + 0.002, z1)
+
+        glEnd()
+
+        glDepthMask(GL_TRUE)
+
+    def _surface_wave_y(self, x: float, z: float) -> float:
+        wave_1 = math.sin((x * 0.55) + (self._time * 1.25)) * 0.10
+        wave_2 = math.cos((z * 0.42) + (self._time * 0.95)) * 0.07
+        wave_3 = math.sin((x + z) * 0.25 + self._time * 0.70) * 0.04
+
+        return OCEAN_SURFACE_Y - 0.05 + wave_1 + wave_2 + wave_3
+
     def _draw_surface_glow(self) -> None:
         radius = OCEAN_SCENE_RADIUS
-        surface_y = OCEAN_SURFACE_Y - 0.05
+        steps = 18
+        cell = (radius * 2.0) / steps
 
         glDisable(GL_LIGHTING)
         glDepthMask(GL_FALSE)
 
         glBegin(GL_QUADS)
-        glColor4f(0.62, 0.96, 1.00, 0.10)
-        glVertex3f(-radius, surface_y, -radius)
-        glVertex3f(radius, surface_y, -radius)
-        glColor4f(0.28, 0.62, 0.72, 0.02)
-        glVertex3f(radius, surface_y, radius)
-        glVertex3f(-radius, surface_y, radius)
 
-        glColor4f(0.18, 0.42, 0.54, 0.06)
-        glVertex3f(-radius * 0.82, surface_y - 0.90, -radius * 0.82)
-        glVertex3f(radius * 0.82, surface_y - 0.90, -radius * 0.82)
-        glColor4f(0.10, 0.22, 0.32, 0.01)
-        glVertex3f(radius * 0.82, surface_y - 0.90, radius * 0.82)
-        glVertex3f(-radius * 0.82, surface_y - 0.90, radius * 0.82)
+        for ix in range(steps):
+            for iz in range(steps):
+                x0 = -radius + ix * cell
+                x1 = x0 + cell
+                z0 = -radius + iz * cell
+                z1 = z0 + cell
+
+                y00 = self._surface_wave_y(x0, z0)
+                y10 = self._surface_wave_y(x1, z0)
+                y11 = self._surface_wave_y(x1, z1)
+                y01 = self._surface_wave_y(x0, z1)
+
+                center_x = (x0 + x1) * 0.5
+                center_z = (z0 + z1) * 0.5
+                distance_from_center = math.hypot(center_x, center_z) / radius
+                fade = max(0.0, 1.0 - distance_from_center * 0.65)
+
+                glColor4f(0.60, 0.95, 1.00, 0.075 * fade)
+                glVertex3f(x0, y00, z0)
+                glVertex3f(x1, y10, z0)
+
+                glColor4f(0.26, 0.62, 0.76, 0.035 * fade)
+                glVertex3f(x1, y11, z1)
+                glVertex3f(x0, y01, z1)
+
+        glEnd()
+
+        lower_y = OCEAN_SURFACE_Y - 0.90
+
+        glBegin(GL_QUADS)
+
+        glColor4f(0.18, 0.42, 0.54, 0.055)
+        glVertex3f(-radius * 0.82, lower_y, -radius * 0.82)
+        glVertex3f(radius * 0.82, lower_y, -radius * 0.82)
+
+        glColor4f(0.10, 0.22, 0.32, 0.010)
+        glVertex3f(radius * 0.82, lower_y, radius * 0.82)
+        glVertex3f(-radius * 0.82, lower_y, radius * 0.82)
+
         glEnd()
 
         glDepthMask(GL_TRUE)
@@ -467,6 +703,61 @@ class SceneRenderer:
         glVertex3f(-width * 0.58, -depth, thickness)
         glEnd()
 
+    def _draw_water_particles(self) -> None:
+        glDisable(GL_LIGHTING)
+        glDepthMask(GL_FALSE)
+
+        particles = (
+            (-8.4, 1.2, -5.8, 0.035, 0.0),
+            (-6.2, 2.8, -1.4, 0.026, 0.7),
+            (-4.8, 4.1, 3.8, 0.030, 1.3),
+            (-2.2, 1.9, -4.2, 0.022, 2.1),
+            (-1.0, 3.5, 1.6, 0.034, 2.8),
+            (1.8, 2.4, -2.8, 0.025, 3.4),
+            (3.2, 4.5, 4.0, 0.032, 4.0),
+            (5.6, 1.6, -5.2, 0.026, 4.8),
+            (7.4, 3.0, -0.8, 0.038, 5.5),
+            (9.0, 4.2, 2.8, 0.024, 6.1),
+            (-9.5, 5.0, 0.8, 0.028, 6.8),
+            (-7.0, 3.8, 5.6, 0.032, 7.5),
+            (-3.5, 5.4, -6.0, 0.024, 8.2),
+            (0.6, 1.4, 5.2, 0.030, 8.9),
+            (4.4, 5.2, -3.6, 0.026, 9.5),
+            (8.2, 2.2, 5.0, 0.034, 10.2),
+        )
+
+        glBegin(GL_QUADS)
+
+        for base_x, base_y, base_z, size, phase_offset in particles:
+            phase = self._time * 0.55 + phase_offset
+
+            x = base_x + math.sin(phase * 0.9) * 0.18
+            y = base_y + math.sin(phase * 1.2) * 0.10
+            z = base_z + math.cos(phase * 0.8) * 0.16
+
+            flicker = 0.55 + 0.45 * math.sin(phase * 1.7)
+            alpha = 0.07 + 0.05 * flicker
+
+            # Partikel dibuat sebagai bidang kecil transparan
+            glColor4f(0.82, 0.98, 1.00, alpha)
+
+            glVertex3f(x - size, y - size, z)
+            glVertex3f(x + size, y - size, z)
+            glVertex3f(x + size, y + size, z)
+            glVertex3f(x - size, y + size, z)
+
+            # Tambahan bidang silang kecil agar tetap terlihat dari sudut kamera lain
+            glColor4f(0.72, 0.92, 0.96, alpha * 0.65)
+
+            glVertex3f(x, y - size, z - size)
+            glVertex3f(x, y - size, z + size)
+            glVertex3f(x, y + size, z + size)
+            glVertex3f(x, y + size, z - size)
+
+        glEnd()
+
+        glDepthMask(GL_TRUE)
+
     def _draw_bubbles(self, simulation: BubbleSimulation, camera: OrbitCamera) -> None:
         camera_x, camera_y, camera_z = camera.position
 
@@ -493,6 +784,30 @@ class SceneRenderer:
             glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, (0.92, 0.97, 1.00, 1.0))
             glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 96.0)
             gluSphere(self._bubble_quadric, 1.0, 20, 20)
+            glPopMatrix()
+
+        glDepthMask(GL_TRUE)
+
+    def _draw_burst_particles(self, simulation: BubbleSimulation) -> None:
+        if not simulation.bursts:
+            return
+
+        glEnable(GL_LIGHTING)
+        glDepthMask(GL_FALSE)
+
+        for particle in simulation.bursts:
+            alpha = particle.current_alpha
+
+            if alpha <= 0.01:
+                continue
+
+            glPushMatrix()
+            glTranslatef(particle.x, particle.y, particle.z)
+            glScalef(particle.radius, particle.radius, particle.radius)
+            glColor4f(0.82, 0.96, 1.0, alpha)
+            glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, (0.95, 0.98, 1.0, 1.0))
+            glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 84.0)
+            gluSphere(self._bubble_quadric, 1.0, 10, 10)
             glPopMatrix()
 
         glDepthMask(GL_TRUE)
